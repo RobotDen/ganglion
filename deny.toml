@@ -34,6 +34,12 @@ ignore = [
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+deny = [
+    # The RUSTSEC-2026-0620 exception above is by advisory ID, so it would
+    # also hide the affected 5.0.0 if a dependency update brought it back.
+    # Ban it outright until that exception is removed.
+    { crate = "curve25519-dalek@5.0.0", reason = "RUSTSEC-2026-0620; 5.1.0 is patched" },
+]
 
 [licenses]
 # Permissive and weak-copyleft (file-level) licenses only.
