@@ -4,6 +4,19 @@ All notable changes to Ganglion will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **curve25519-dalek updated for RUSTSEC-2026-0620.** The advisory is a
+  scalar-multiplication bug in the AVX-512 backend. The copy libp2p uses
+  moves from 5.0.0 to the patched 5.1.0. Release binaries were not
+  affected: 5.0.0 compiles that backend only when AVX-512 target features
+  are enabled at build time, and the release workflow doesn't enable them.
+  A build from source with `-C target-cpu=native` (or those features) on an
+  AVX-512 machine could have used it; rebuild with this update. gang-core's
+  own ed25519-dalek 2.2 still uses curve25519-dalek 4.1.3, which builds the
+  backend only with nightly Rust; it is listed as a reviewed exception in
+  `deny.toml` until gang-core moves to ed25519-dalek 3.
+
 ### Fixed
 
 - **The Rust capability scaffold builds a capability that runs.** The
