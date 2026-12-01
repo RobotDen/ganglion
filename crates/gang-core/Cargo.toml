@@ -17,6 +17,7 @@ serde = { workspace = true }
 ciborium = { workspace = true }
 ed25519-dalek = { workspace = true }
 rand = { workspace = true }
+zeroize = { workspace = true }
 blake3 = { workspace = true }
 tracing = { workspace = true }
 chrono = { workspace = true }

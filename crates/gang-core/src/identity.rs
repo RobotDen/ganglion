@@ -5,6 +5,7 @@ use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use rand::RngCore;
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 /// Errors produced when validating identity material.
 #[derive(Debug, thiserror::Error)]
@@ -98,12 +99,13 @@ pub struct Keypair {
 impl Keypair {
     /// Generate a new random keypair.
     pub fn generate() -> Self {
-        // An Ed25519 secret key is 32 uniformly random bytes.
-        let mut secret = [0u8; 32];
-        OsRng.fill_bytes(&mut secret);
-        let signing_key = SigningKey::from_bytes(&secret);
-        secret.fill(0);
-        Self { signing_key }
+        // An Ed25519 secret key is 32 uniformly random bytes. The temporary
+        // copy is wiped on drop (`SigningKey` zeroizes its own copy).
+        let mut secret = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(secret.as_mut());
+        Self {
+            signing_key: SigningKey::from_bytes(&secret),
+        }
     }
 
     /// Load a keypair from a file (raw 32-byte secret key).
@@ -115,15 +117,26 @@ impl Keypair {
         #[cfg(unix)]
         Self::repair_permissions(path)?;
 
-        let bytes = std::fs::read(path)?;
-        if bytes.len() != 32 {
-            return Err(std::io::Error::new(
+        // Read straight into one fixed buffer that is wiped on drop, so no
+        // growing (and reallocated) copy of the secret is left behind.
+        use std::io::Read;
+        let mut file = std::fs::File::open(path)?;
+        let len = file.metadata()?.len();
+        let wrong_size = |len: u64| {
+            std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
-                format!("expected 32-byte key, got {} bytes", bytes.len()),
-            ));
+                format!("expected 32-byte key, got {len} bytes"),
+            )
+        };
+        if len != 32 {
+            return Err(wrong_size(len));
         }
-        let mut key_bytes = [0u8; 32];
-        key_bytes.copy_from_slice(&bytes);
+        let mut key_bytes = Zeroizing::new([0u8; 32]);
+        file.read_exact(key_bytes.as_mut())?;
+        // The file may have grown since the size check.
+        if file.read(&mut [0u8; 1])? != 0 {
+            return Err(wrong_size(file.metadata()?.len()));
+        }
         Ok(Self {
             signing_key: SigningKey::from_bytes(&key_bytes),
         })
@@ -196,11 +209,11 @@ impl Keypair {
                 perms.set_mode(0o600);
                 let _ = file.set_permissions(perms);
             }
-            file.write_all(&self.signing_key.to_bytes())
+            file.write_all(Zeroizing::new(self.signing_key.to_bytes()).as_ref())
         }
         #[cfg(not(unix))]
         {
-            std::fs::write(path, self.signing_key.to_bytes())
+            std::fs::write(path, Zeroizing::new(self.signing_key.to_bytes()).as_ref())
         }
     }
 
@@ -411,6 +424,21 @@ mod tests {
 
         let kp2 = Keypair::load(&path).unwrap();
         assert_eq!(kp1.peer_id(), kp2.peer_id());
+    }
+
+    #[test]
+    fn load_rejects_a_key_file_of_the_wrong_size() {
+        let dir = TempDir::new().unwrap();
+        for len in [0, 31, 33, 64] {
+            let path = dir.path().join(format!("{len}.key"));
+            std::fs::write(&path, vec![7u8; len]).unwrap();
+            let err = Keypair::load(&path).err().expect("wrong size must fail");
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData, "{len}");
+            assert!(
+                err.to_string().contains(&format!("got {len} bytes")),
+                "{err}"
+            );
+        }
     }
 
     #[test]

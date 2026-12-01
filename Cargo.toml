@@ -70,6 +70,8 @@ serde_json = "1"
 # `rand` is not tied to ed25519-dalek's rand_core version.
 ed25519-dalek = "3"
 rand = "0.8"
+# Wipes temporary copies of secret keys (already in the tree via ed25519-dalek).
+zeroize = "1"
 blake3 = "1"
 # Guest bindings for the capability crates (wasm32 builds only).
 wit-bindgen = "0.60"
