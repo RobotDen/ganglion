@@ -12,10 +12,14 @@ All notable changes to Ganglion will be documented in this file.
   affected: 5.0.0 compiles that backend only when AVX-512 target features
   are enabled at build time, and the release workflow doesn't enable them.
   A build from source with `-C target-cpu=native` (or those features) on an
-  AVX-512 machine could have used it; rebuild with this update. gang-core's
-  own ed25519-dalek 2.2 still uses curve25519-dalek 4.1.3, which builds the
-  backend only with nightly Rust; it is listed as a reviewed exception in
-  `deny.toml` until gang-core moves to ed25519-dalek 3.
+  AVX-512 machine could have used it; rebuild with this update.
+- **One patched curve25519-dalek.** gang-core moves from ed25519-dalek 2 to
+  3 (the version libp2p uses) and drops an unused libp2p-identity 0.2
+  dependency, and snow is updated to 0.10.2, so the lockfile no longer
+  contains curve25519-dalek 4.1.3. The `deny.toml` exception for
+  RUSTSEC-2026-0620 is removed. Identity keys, trust stores and signed
+  manifests from 2.6.0 load and verify unchanged, and signatures are
+  byte-identical; tests check this against fixtures written by 2.6.0.
 
 ### Fixed
 

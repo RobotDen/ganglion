@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use rand::RngCore;
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
 
@@ -97,9 +98,12 @@ pub struct Keypair {
 impl Keypair {
     /// Generate a new random keypair.
     pub fn generate() -> Self {
-        Self {
-            signing_key: SigningKey::generate(&mut OsRng),
-        }
+        // An Ed25519 secret key is 32 uniformly random bytes.
+        let mut secret = [0u8; 32];
+        OsRng.fill_bytes(&mut secret);
+        let signing_key = SigningKey::from_bytes(&secret);
+        secret.fill(0);
+        Self { signing_key }
     }
 
     /// Load a keypair from a file (raw 32-byte secret key).
