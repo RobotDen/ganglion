@@ -185,7 +185,7 @@ These are the recommended starting points. Pin exact versions in `Cargo.lock`; u
 | `wasm-tools` | build tooling | Component production from wasm32-wasip2 modules | CLI tool, not a library dep |
 | `ciborium` | `gang-core` | CBOR encoding/decoding | Lightweight, well-maintained |
 | `ed25519-dalek` | `gang-core` | Keypair generation, signing, verification | Already used by libp2p internally |
-| `rclrs` | `gang-ros` | ROS 2 Rust client bindings | Target Jazzy Jalisco (latest LTS). Verify `rclrs` compatibility. |
+| ~~`rclrs`~~ | `gang-ros` | ROS 2 Rust client bindings | Not used. Superseded by [ADR-013](adr/ADR-013-rosbridge-over-rclrs.md): `gang-ros` uses the `ros2` CLI (rosbridge planned), not `rclrs`, and isn't tied to one distribution; see [ROS2_DISTROS.md](ROS2_DISTROS.md). |
 | `rosbridge_suite` | `gang-ros` (runtime dep) | WebSocket bridge to ROS 2 graph | System package, not Cargo dep |
 | `beetswap` | `gang-core` (v0.3) | Bitswap block exchange | Evaluate at v0.3 planning time |
 | `blake3` | `gang-core` (v0.3) | Content hashing for CIDs | |
@@ -245,7 +245,7 @@ Set up all four repos with CI, licensing, and the foundational type system.
 **1.4 — `RobotDen/ganglion-ros` repo init**
 - [ ] Create repo with Apache-2.0 license
 - [ ] Single crate, depends on `gang-core` and `gang-libp2p`
-- [ ] CI with ROS 2 Jazzy container for testing
+- [ ] ~~CI with ROS 2 Jazzy container for testing~~ (superseded by [ADR-013](adr/ADR-013-rosbridge-over-rclrs.md): no build-time ROS 2 dependency, and no CI job installs ROS 2; see [ROS2_DISTROS.md](ROS2_DISTROS.md))
 - [ ] Stub broker traits
 
 **1.5 — `TafyLabs/gang` repo init**
@@ -404,8 +404,8 @@ Brokers that mediate between WASM capabilities and privileged resources.
   - Service call: call services matching declared patterns
   - Parameter operations: get/set parameters matching declared patterns
 - [ ] Pattern-based access control: broker checks each operation against the capability's declared patterns before executing
-- [ ] Integration with `rclrs`: create ROS 2 node, manage subscriptions/publishers/clients
-- [ ] Rosbridge WebSocket fallback: if `rclrs` direct integration is unavailable, bridge via rosbridge
+- [ ] ~~Integration with `rclrs`: create ROS 2 node, manage subscriptions/publishers/clients~~ (superseded by [ADR-013](adr/ADR-013-rosbridge-over-rclrs.md): `gang-ros` uses the `ros2` CLI (rosbridge planned), not `rclrs`, and isn't tied to one distribution; see [ROS2_DISTROS.md](ROS2_DISTROS.md))
+- [ ] Rosbridge WebSocket transport (the planned primary path under ADR-013, not a fallback)
 - [ ] Integration test: WASM capability reads a ROS topic through the broker (requires ROS 2 environment)
 
 **4.2 — Log stream broker**
@@ -468,7 +468,7 @@ Brokers that mediate between WASM capabilities and privileged resources.
 ### Phase 7: Test harness
 
 **7.1 — Docker-compose test scenarios**
-- [ ] Base container image: Ubuntu + ROS 2 Jazzy + `gang-ros` + simulated robot (minimal talker/listener nodes)
+- [ ] Base container image: Ubuntu + ROS 2 Jazzy + `gang-ros` + simulated robot (minimal talker/listener nodes) (the shipped harness image is Debian without ROS 2 and tests the network layer; see [ROS2_DISTROS.md](ROS2_DISTROS.md))
 - [ ] Network simulation tooling: `tc`/`netem` for latency/jitter, `iptables` for firewall rules
 - [ ] Scenario 1 — Open warehouse: flat L2, no NAT, no egress controls
 - [ ] Scenario 2 — NAT'd office: single consumer NAT, no inbound, DHCP rotation
@@ -703,7 +703,7 @@ Phase 1 (scaffolding)
 - Docker-compose scenarios (7.1) can be authored while Phase 2 is in progress
 
 **Risk items:**
-- `rclrs` compatibility with target ROS 2 distro — validate early in Phase 4.1
+- ~~`rclrs` compatibility with target ROS 2 distro — validate early in Phase 4.1~~ (retired by [ADR-013](adr/ADR-013-rosbridge-over-rclrs.md): no `rclrs`, no target distro)
 - `wasmtime` component model stability — validate early in Phase 3.2
 - DCUtR reliability across real NAT types — may require fallback strategies in Phase 2.3
 - `beetswap` maturity (v0.3) — evaluate alternatives during v0.2 cycle
