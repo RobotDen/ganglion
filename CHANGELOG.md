@@ -111,6 +111,7 @@ These fix the robot-side trust gaps found in the November 2026 audit.
   plus a yanked crate. `cargo audit` reports no known vulnerabilities.
   (#68) `url` is updated to 2.5.9 for RUSTSEC-2026-0592 (a stack overflow
   in `Url::origin()`, which Ganglion's own code doesn't call).
+  `pin-project-lite` is updated from 0.2.18, which was yanked, to 0.2.19.
 - **curve25519-dalek patched for RUSTSEC-2026-0620.** The advisory is a
   scalar-multiplication bug in curve25519-dalek's AVX-512 backend. Release
   binaries were never affected: the release workflow enables no AVX-512
