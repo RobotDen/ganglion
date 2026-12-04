@@ -4,16 +4,33 @@ All notable changes to Ganglion will be documented in this file.
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-05
+
+A security update: upgrade robots and operators from 2.6.0. Nothing else changes, and 2.6.0 robots and operators work
+with 2.6.1 ones.
+
 ### Security
 
-- **wasmtime 36.0.24 (from 36.0.23) for the advisories published on 2026-12-04.** Seven of them affect the 36.x
-  line Ganglion uses: two critical Cranelift miscompilations that could let a crafted component escape the sandbox
-  (RUSTSEC-2026-0634 spill slots in very large functions, RUSTSEC-2026-0637 jump offsets near 2 GiB of code),
-  fuel accounting that LICM can outrun (RUSTSEC-2026-0638), missing Spectre guards on bulk memory operations
-  with explicit bounds checks (RUSTSEC-2026-0639), and three that need host API uses Ganglion doesn't make
-  (RUSTSEC-2026-0633, -0640, -0642). Only components a robot accepts can trigger the compiler issues: signed by a
-  key in its trust store and deployed by a peer its policy allows. Upgrade robots that run components from authors
-  you don't fully trust. Lockfile only.
+- **wasmtime 36.0.24 (from 36.0.23)**, the Wasm runtime robots run capabilities in. It fixes these advisories
+  published on 2026-12-04, all of which affect the 36 line:
+  - **RUSTSEC-2026-0634 and RUSTSEC-2026-0637 (critical).** Cranelift could miscompile very large functions (more
+    than 2^24 spill slots) or code near 2 GiB, so a crafted component could escape the sandbox and run code as the
+    agent. That would bypass the capability's declared scope and could reach the robot's identity key.
+  - **RUSTSEC-2026-0638.** Loop-invariant code motion could let a component do far more work than its fuel
+    accounts for. The wall-clock deadline (300 s by default, at most an hour) still ends it.
+  - **RUSTSEC-2026-0646.** A component that instantiates its own nested component with a resource could panic the
+    host while it runs.
+  - **RUSTSEC-2026-0639.** Bulk memory operations lacked Spectre guards. This needs explicit bounds checks, which
+    Ganglion's 64-bit release targets don't use.
+  - **RUSTSEC-2026-0648.** A guest could stall a host thread by passing lists of zero-sized types to a host call.
+    Ganglion's own host interfaces take no such lists.
+  - **RUSTSEC-2026-0633, RUSTSEC-2026-0640 and RUSTSEC-2026-0642** need host API uses that Ganglion doesn't make:
+    instantiating a component's internal module, GC reference downcasts, and re-entering Wasm on another stack.
+
+  **Who could trigger them.** Only a component a robot accepts: signed by a key in its trust store and deployed by
+  a peer its policy allows. On a robot without a trust store, any peer its policy lets deploy. A network peer
+  without that can't. In practice the risk is a component from an author you trust less than your own signing key.
+  The lockfile is the only change.
 
 ## [2.6.0] - 2026-12-04
 
