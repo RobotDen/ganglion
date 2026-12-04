@@ -4,45 +4,7 @@ All notable changes to Ganglion will be documented in this file.
 
 ## [Unreleased]
 
-### Security
-
-- **curve25519-dalek updated for RUSTSEC-2026-0620.** The advisory is a
-  scalar-multiplication bug in the AVX-512 backend. The copy libp2p uses
-  moves from 5.0.0 to the patched 5.1.0. Release binaries were not
-  affected: 5.0.0 compiles that backend only when AVX-512 target features
-  are enabled at build time, and the release workflow doesn't enable them.
-  A build from source with `-C target-cpu=native` (or those features) on an
-  AVX-512 machine could have used it; rebuild with this update.
-- **One patched curve25519-dalek.** gang-core moves from ed25519-dalek 2 to
-  3 (the version libp2p uses) and drops an unused libp2p-identity 0.2
-  dependency, and snow is updated to 0.10.3, so the lockfile no longer
-  contains curve25519-dalek 4.1.3. The `deny.toml` exception for
-  RUSTSEC-2026-0620 is removed. Identity keys, trust stores and signed
-  manifests from 2.6.0 load and verify unchanged, and signatures are
-  byte-identical; tests check this against fixtures written by 2.6.0.
-
-### Fixed
-
-- **The Rust capability scaffold builds a capability that runs.** The
-  generated crate had no WIT bindings, so it exported nothing, and
-  `make component` failed. It now generates the bindings and exports `run`
-  (`src/component.rs`), `make component` copies rustc's component output,
-  and a `rust-toolchain.toml` pins Rust 1.88: components from newer Rust
-  import WASI 0.2.12, which the runtime (WASI 0.2.6) refuses.
-
-### Added
-
-- **`gang sign --capabilities none`** declares that a component uses no host
-  interface, instead of falling back to the permissive default set. The Rust
-  scaffold's `make sign` uses it.
-
-### Build and CI
-
-- A "Capability scaffold" CI job scaffolds a Rust capability, builds it, and
-  signs, deploys and runs it over a localhost relay on a default-deny robot
-  (`scripts/check-scaffold.sh`).
-
-## [2.6.0] - 2026-11-22
+## [2.6.0] - 2026-12-04
 
 ### Upgrade notes (read first)
 
@@ -149,8 +111,37 @@ These fix the robot-side trust gaps found in the November 2026 audit.
   plus a yanked crate. `cargo audit` reports no known vulnerabilities.
   (#68) `url` is updated to 2.5.9 for RUSTSEC-2026-0592 (a stack overflow
   in `Url::origin()`, which Ganglion's own code doesn't call).
+  `pin-project-lite` is updated from 0.2.18, which was yanked, to 0.2.19.
+- **curve25519-dalek patched for RUSTSEC-2026-0620.** The advisory is a
+  scalar-multiplication bug in curve25519-dalek's AVX-512 backend. Release
+  binaries were never affected: the release workflow enables no AVX-512
+  target features, and without them 5.0.0 doesn't compile that backend
+  (4.1.3 compiles it only with nightly Rust). A build from source with
+  `-C target-cpu=native` (or those features) on an AVX-512 machine could
+  have used it; rebuild with this release. The lockfile now has only the
+  patched 5.1.0: libp2p's copy moves from 5.0.0 to 5.1.0, gang-core moves
+  from ed25519-dalek 2 to 3 (the version libp2p uses) and drops an unused
+  libp2p-identity 0.2 dependency, and snow is updated to 0.10.3, which
+  removes 4.1.3. `cargo deny` needs no exception for it. (#98, #99)
+- **Keys and signatures are unchanged by the ed25519-dalek 3 move.** An
+  identity key file derives the same public key and peer id, signatures
+  are byte-identical, and trust stores and signed manifests load and
+  verify as before. Tests check this against fixtures written by the code
+  before the move. (#99)
+- **Temporary copies of identity secret keys are wiped.** Generating,
+  loading and saving an identity key hold the secret bytes in buffers that
+  are zeroed when dropped (`zeroize`), and loading reads the key file
+  straight into one such buffer. (#101)
 
 ### Added
+
+- **`gang sign --capabilities none`** declares that a component uses no host
+  interface, instead of falling back to the permissive default set. The Rust
+  scaffold's `make sign` uses it. (#92)
+
+- **Supported ROS 2 distributions are documented** in
+  `docs/ROS2_DISTROS.md` (Lyrical, Kilted, Jazzy, Humble and Rolling, all
+  expected to work: Ganglion only calls the `ros2` CLI). (#97)
 
 - **`gang sign` resource-limit flags (#48).** `--cpu-fuel`,
   `--wall-clock-secs`, and `--max-memory-bytes` write `ResourceLimits`
@@ -195,6 +186,12 @@ These fix the robot-side trust gaps found in the November 2026 audit.
 
 ### Fixed
 
+- **The Rust capability scaffold builds a capability that runs.** The
+  generated crate had no WIT bindings, so it exported nothing, and
+  `make component` failed. It now generates the bindings and exports `run`
+  (`src/component.rs`), `make component` copies rustc's component output,
+  and a `rust-toolchain.toml` pins Rust 1.88: components from newer Rust
+  import WASI 0.2.12, which the runtime (WASI 0.2.6) refuses. (#92)
 - **`gang join` no longer fails with ConnectionClosed after enrolling.**
   `gang pair` shut down before its reply reached the robot, so the robot
   exited with an error although the operator had recorded it. (#83) Waiting
@@ -245,6 +242,9 @@ These fix the robot-side trust gaps found in the November 2026 audit.
   issue. (#69)
 - Release binaries report the `release` install channel to telemetry, and
   builds from source report `source`. (#87)
+- A "Capability scaffold" CI job scaffolds a Rust capability, builds it, and
+  signs, deploys and runs it over a localhost relay on a default-deny robot
+  (`scripts/check-scaffold.sh`). (#92)
 
 ### Known issues
 
@@ -252,16 +252,12 @@ These fix the robot-side trust gaps found in the November 2026 audit.
   `wasm32-wasip2` component from current stable Rust (1.100) imports WASI
   0.2.12 interfaces, and the runtime provides WASI 0.2.6, so the robot
   refuses it with `capability not declared: component imports instance
-  wasi:cli/exit@0.2.12, but a matching implementation was not found`. Build
-  capabilities with `cargo component build --release`, or with Rust 1.88
+  wasi:cli/exit@0.2.12, but a matching implementation was not found`. The
+  Rust scaffold pins Rust 1.88 for this reason. Other projects can build
+  with `cargo component build --release`, or with Rust 1.88
   (`cargo +1.88.0 build --target wasm32-wasip2 --release`). 2.5.0 behaves
-  the same. The runtime upgrade is planned for 2.6.1.
-- **The Rust scaffold doesn't build a working capability.** In a project
-  from `gang capability scaffold --language rust`, `make component` fails
-  (`decoding a component is not supported`), and the generated crate doesn't
-  export the capability interface. Start from the Rust example in
-  `docs/CAPABILITY_AUTHOR_GUIDE.md`, or from one of the repository's
-  `gang-capability-*` crates. A fixed scaffold is planned for 2.6.1.
+  the same. The runtime upgrade is planned for a later release: the first
+  wasmtime that provides WASI 0.2.12 needs Rust 1.94, above the 1.88 MSRV.
 
 ## [2.5.0] - 2026-08-20
 
