@@ -4,6 +4,17 @@ All notable changes to Ganglion will be documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- **wasmtime 36.0.24 (from 36.0.23) for the advisories published on 2026-12-04.** Seven of them affect the 36.x
+  line Ganglion uses: two critical Cranelift miscompilations that could let a crafted component escape the sandbox
+  (RUSTSEC-2026-0634 spill slots in very large functions, RUSTSEC-2026-0637 jump offsets near 2 GiB of code),
+  fuel accounting that LICM can outrun (RUSTSEC-2026-0638), missing Spectre guards on bulk memory operations
+  with explicit bounds checks (RUSTSEC-2026-0639), and three that need host API uses Ganglion doesn't make
+  (RUSTSEC-2026-0633, -0640, -0642). Only components a robot accepts can trigger the compiler issues: signed by a
+  key in its trust store and deployed by a peer its policy allows. Upgrade robots that run components from authors
+  you don't fully trust. Lockfile only.
+
 ## [2.6.0] - 2026-12-04
 
 ### Upgrade notes (read first)
