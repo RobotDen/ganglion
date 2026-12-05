@@ -4,6 +4,36 @@ All notable changes to Ganglion will be documented in this file.
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-05
+
+A security update: upgrade robots and operators from 2.6.0. Nothing else changes, and 2.6.0 robots and operators work
+with 2.6.1 ones.
+
+### Security
+
+- **wasmtime 36.0.24 (from 36.0.23)**, the Wasm runtime robots run capabilities in. It fixes these advisories
+  published on 2026-12-04, all of which affect the 36 line:
+  - **RUSTSEC-2026-0634 and RUSTSEC-2026-0637 (critical).** Cranelift could miscompile very large functions (more
+    than 2^24 spill slots) or code near 2 GiB, so a crafted component could escape the sandbox and run code as the
+    agent. That would bypass the capability's declared scope and could reach the robot's identity key.
+  - **RUSTSEC-2026-0638.** Loop-invariant code motion could let a component do far more work than its fuel
+    accounts for. The wall-clock deadline (300 s by default, at most an hour) still ends it.
+  - **RUSTSEC-2026-0646.** A component that instantiates its own nested component with a resource could panic the
+    host while it runs.
+  - **RUSTSEC-2026-0639.** Bulk memory operations (`memory.copy`, `memory.fill`) lacked Spectre guards. On the 36
+    line their bounds are checked in the runtime whatever the configuration, so a component with a high-resolution
+    clock (WASI provides one) might read data from other components or the agent in the same process through a side
+    channel. Treat it as applying.
+  - **RUSTSEC-2026-0648.** A guest could stall a host thread by passing lists of zero-sized types to a host call.
+    Ganglion's own host interfaces take no such lists.
+  - **RUSTSEC-2026-0633, RUSTSEC-2026-0640 and RUSTSEC-2026-0642** need host API uses that Ganglion doesn't make:
+    instantiating a component's internal module, GC reference downcasts, and re-entering Wasm on another stack.
+
+  **Who could trigger them.** Only a component a robot accepts: signed by a key in its trust store and deployed by
+  a peer its policy allows. On a robot without a trust store, any peer its policy lets deploy. A network peer
+  without that can't. In practice the risk is a component from an author you trust less than your own signing key.
+  The lockfile is the only change.
+
 ## [2.6.0] - 2026-12-04
 
 ### Upgrade notes (read first)
