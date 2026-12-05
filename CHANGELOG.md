@@ -20,8 +20,10 @@ with 2.6.1 ones.
     accounts for. The wall-clock deadline (300 s by default, at most an hour) still ends it.
   - **RUSTSEC-2026-0646.** A component that instantiates its own nested component with a resource could panic the
     host while it runs.
-  - **RUSTSEC-2026-0639.** Bulk memory operations lacked Spectre guards. This needs explicit bounds checks, which
-    Ganglion's 64-bit release targets don't use.
+  - **RUSTSEC-2026-0639.** Bulk memory operations (`memory.copy`, `memory.fill`) lacked Spectre guards. On the 36
+    line their bounds are checked in the runtime whatever the configuration, so a component with a high-resolution
+    clock (WASI provides one) might read data from other components or the agent in the same process through a side
+    channel. Treat it as applying.
   - **RUSTSEC-2026-0648.** A guest could stall a host thread by passing lists of zero-sized types to a host call.
     Ganglion's own host interfaces take no such lists.
   - **RUSTSEC-2026-0633, RUSTSEC-2026-0640 and RUSTSEC-2026-0642** need host API uses that Ganglion doesn't make:
