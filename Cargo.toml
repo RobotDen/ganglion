@@ -74,7 +74,7 @@ rand = "0.8"
 zeroize = "1"
 blake3 = "1"
 # Guest bindings for the capability crates (wasm32 builds only).
-wit-bindgen = "0.60"
+wit-bindgen = "0.63"
 
 # Logging
 tracing = "0.1"
