@@ -260,11 +260,16 @@ fn read_log_file(path: &str, pattern: &str) -> Vec<LogLine> {
     if first_is_fragment && !lines.is_empty() {
         lines.remove(0);
     }
-    // Keep the last TAIL_LINES, preserving chronological (oldest-first) order.
-    let tail_start = lines.len().saturating_sub(TAIL_LINES);
-    lines[tail_start..]
-        .iter()
+    // Apply the pattern before the tail cap so matches older than the last
+    // TAIL_LINES lines are not hidden; with an empty pattern this keeps the
+    // last TAIL_LINES lines, preserving chronological (oldest-first) order.
+    let matching: Vec<&str> = lines
+        .into_iter()
         .filter(|line| pattern.is_empty() || line.contains(pattern))
+        .collect();
+    let tail_start = matching.len().saturating_sub(TAIL_LINES);
+    matching[tail_start..]
+        .iter()
         .map(|line| LogLine {
             timestamp: "".into(),
             source: path.into(),
@@ -389,6 +394,28 @@ mod tests {
         let lines = read_log_file(path.to_str().unwrap(), "ERROR");
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0].message, "ERROR: boom");
+    }
+
+    #[test]
+    fn read_log_file_pattern_matches_before_tail_cap() {
+        use std::io::Write;
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("needle.log");
+        let mut f = std::fs::File::create(&path).unwrap();
+        // The only match sits 150 lines from the end, outside the last
+        // TAIL_LINES lines; filtering after the cap would miss it.
+        for i in 0..200 {
+            if i == 50 {
+                writeln!(f, "line {i} NEEDLE").unwrap();
+            } else {
+                writeln!(f, "line {i}").unwrap();
+            }
+        }
+        f.flush().unwrap();
+
+        let lines = read_log_file(path.to_str().unwrap(), "NEEDLE");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].message, "line 50 NEEDLE");
     }
 
     #[tokio::test]
